@@ -9,7 +9,25 @@ services:
     container_name: dotnet-bench
     env_file:
       - ../.env
-    command: ["/bin/bash", "-c", 'sudo install -d -m 0700 -o "$$(id -u)" -g "$$(id -g)" "$$HOME/.workbenches-history" && if [ -f "$$HOME/.workbenches-history/.zsh_history" ]; then sudo chown "$$(id -u):$$(id -g)" "$$HOME/.workbenches-history/.zsh_history"; fi && exec sleep infinity']
+    # Wave and Dev Containers supply the same projects mount. Linked Git
+    # worktrees can also refer to it through the developer's home directory.
+    command:
+      - /bin/bash
+      - -ec
+      - |
+        projects=/workspace/projects
+        if [[ -d "$$projects" && ! "$$HOME/projects" -ef "$$projects" ]]; then
+          if [[ -e "$$HOME/projects" || -L "$$HOME/projects" ]]; then
+            echo "Cannot use $$HOME/projects for Git worktrees. Existing path differs from $$projects." >&2
+            exit 1
+          fi
+          ln -sT -- "$$projects" "$$HOME/projects"
+        fi
+        sudo install -d -m 0700 -o "$$(id -u)" -g "$$(id -g)" "$$HOME/.workbenches-history"
+        if [ -f "$$HOME/.workbenches-history/.zsh_history" ]; then
+          sudo chown "$$(id -u):$$(id -g)" "$$HOME/.workbenches-history/.zsh_history"
+        fi
+        exec sleep infinity
     volumes:
       - dotnetbench-zshhistory:/home/${USER:-brett}/.workbenches-history
     working_dir: ${WORKING_DIR:-/workspace}
